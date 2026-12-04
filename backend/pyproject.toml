@@ -24,6 +24,7 @@ dev = [
 
 [project.scripts]
 prixpompe-worker = "prixpompe.worker.main:main"
+prixpompe-alerts = "prixpompe.alerts.main:main"
 
 [tool.setuptools.packages.find]
 include = ["prixpompe*"]
