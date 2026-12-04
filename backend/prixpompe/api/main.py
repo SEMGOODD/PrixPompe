@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 
-from prixpompe.api.routes import prices, stations
+from prixpompe.api.routes import alerts, prices, stations
 from prixpompe.db import create_pool
 
 
@@ -27,6 +27,7 @@ app = FastAPI(
 
 app.include_router(stations.router)
 app.include_router(prices.router)
+app.include_router(alerts.router)
 
 
 @app.get("/health", tags=["ops"])

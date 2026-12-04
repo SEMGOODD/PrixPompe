@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     http_timeout_seconds: float = 60.0
     min_expected_stations: int = 5000
     db_pool_max_size: int = 10
+    max_alerts_per_target: int = 10
 
     log_level: str = "INFO"
 

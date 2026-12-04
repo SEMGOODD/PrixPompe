@@ -55,6 +55,7 @@ CREATE TABLE alerts (
     radius_m         INTEGER       NOT NULL CHECK (radius_m BETWEEN 500 AND 50000),
     channel          TEXT          NOT NULL CHECK (channel IN ('telegram', 'email')),
     target           TEXT          NOT NULL,
+    token_hash       TEXT          NoT NULL,
     active           BOOLEAN       NOT NULL DEFAULT true,
     last_notified_at TIMESTAMPTZ,
     created_at       TIMESTAMPTZ   NOT NULL DEFAULT now()
