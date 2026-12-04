@@ -1,3 +1,16 @@
+x-backend: &backend
+  build: ./backend
+  image: prixpompe-backend:local
+  environment:
+    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    SMTP_HOST: mailpit
+    SMTP_PORT: 1025
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
 services:
   db:
     build:
@@ -18,11 +31,41 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
   mailpit:
     image: axllent/mailpit
     ports:
       - "1025:1025"
       - "8025:8025"
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    <<: *backend
+    command: ["prixpompe-worker"]
+  
+  alerts:
+    <<: *backend
+    command: ["prixpompe-alerts"]
+
+  frontend:
+    build: ./frontend
+    image: prixpompe-frontend:local
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   pgdata:
