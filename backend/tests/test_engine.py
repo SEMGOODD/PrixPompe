@@ -37,7 +37,7 @@ def test_format_message():
 
     assert subject == "⛽ Gazole à 1,749 € près de chez vous"
     assert "Votre seuil : 1,800 €" in text
-    assert "• 1,749 € — 1 rue A, Paris (1,2 km)" in text
+    assert "• 1,749 €, 1 rue A, Paris (1,2 km)" in text
     assert "24 h" in text
 
 
