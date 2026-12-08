@@ -1,0 +1,63 @@
+global:
+  existingSecret: prixpompe-secrets
+
+backendImage:
+  repository: prixpompe-backend
+  tag: local
+  pullPolicy: IfNotPresent
+
+frontendImage:
+  repository: prixpompe-frontend
+  tag: local
+  pullPolicy: IfNotPresent
+
+api:
+  replicas: 2
+  containerPort: 8000
+  service:
+    type: ClusterIP
+    port: 80
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+worker:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
+
+alerts:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 96Mi
+    limits:
+      memory: 192Mi
+
+frontend:
+  replicas: 1
+  containerPort: 8080
+  service:
+    type: ClusterIP
+    port: 80
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
+
+postgresql:
+  enabled: true
+  image:
+    repository: prixpompe-db
+    tag: local
+    pullPolicy: IfNotPresent
+  persistence:
+    size: 2Gi
