@@ -1,0 +1,25 @@
+global:
+  existingSecret: ""
+image:
+  repository: prixpompe-db
+  tag: local
+  pullPolicy: IfNotPresent
+
+auth:
+  username: ayoub
+  database: prixpompe
+  passwordKey: postgres-password
+
+service:
+  port: 5432
+
+persistence:
+  size: 2Gi
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

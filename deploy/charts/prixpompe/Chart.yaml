@@ -4,3 +4,7 @@ type: application
 description: "application de prix de pompe"
 version: 0.1.0
 appVersion: "0.1.0"
+dependencies:
+  - name: postgresql
+    version: 0.1.0
+    condition: postgresql.enabled
