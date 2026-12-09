@@ -17,6 +17,7 @@ api:
   service:
     type: ClusterIP
     port: 80
+  logLevel: INFO
   resources:
     requests:
       cpu: 50m
@@ -55,9 +56,18 @@ frontend:
 
 postgresql:
   enabled: true
+  auth:
+    username: ayoub
+    database: prixpompe
+    passwordKey: postgres-password
   image:
     repository: prixpompe-db
     tag: local
     pullPolicy: IfNotPresent
   persistence:
     size: 2Gi
+
+# Utilisé seulement si postgresql.enabled=false (base managée : RDS, Cloud SQL...)
+externalDatabase:
+  host: ""
+  port: 5432
