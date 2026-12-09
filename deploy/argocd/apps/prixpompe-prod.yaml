@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prixpompe-prod
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/SEMGOODD/PrixPompe.git
+    targetRevision: main
+    path: deploy/charts/prixpompe
+    helm:
+      releaseName: prixpompe
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: prixpompe-prod
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true

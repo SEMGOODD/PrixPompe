@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  # Volontairement SANS finalizer : supprimer root ne doit pas supprimer tous les environnements
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/SEMGOODD/PrixPompe.git
+    targetRevision: main
+    path: deploy/argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

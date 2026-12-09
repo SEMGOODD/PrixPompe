@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prixpompe-dev
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/SEMGOODD/PrixPompe.git
+    targetRevision: main
+    path: deploy/charts/prixpompe
+    helm:
+      releaseName: prixpompe
+      valueFiles:
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: prixpompe-dev
+  syncPolicy:
+    automated:
+      prune: true      # une ressource retirée de Git est supprimée du cluster
+      selfHeal: true   # une modification manuelle dans le cluster est annulée
+    syncOptions:
+      - CreateNamespace=true
