@@ -9,4 +9,4 @@ api:
   logLevel: DEBUG
 
 frontend:
-  replicas: 2
+  replicas: 1
