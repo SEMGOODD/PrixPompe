@@ -34,8 +34,8 @@ spec:
               containerPort: {{ .Values.api.containerPort }}
           env:
             {{- include "prixpompe.databaseEnv" . | nindent 12 }}
-            - name: LOG_LEVEL
-              value: {{ .Values.api.logLevel | quote }}
+            - name: UVICORN_LOG_LEVEL
+              value: {{ .Values.api.logLevel | lower | quote }}
           readinessProbe:
             httpGet:
               path: /ready
