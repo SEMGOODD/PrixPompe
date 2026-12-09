@@ -1,0 +1,16 @@
+configs:
+  params:
+    # TLS désactivé sur argocd-server : on y accède en local par port-forward.
+    # En vrai cluster, le TLS est terminé par l'Ingress / Gateway.
+    server.insecure: true
+  cm:
+    # Argo CD compare Git et le cluster toutes les 60 s (180 s par défaut)
+    timeout.reconciliation: 60s
+
+# Pas de SSO (GitHub, Google...) en local : on se connecte avec le compte admin
+dex:
+  enabled: false
+
+# Pas de notifications Slack/mail pour ce projet
+notifications:
+  enabled: false
