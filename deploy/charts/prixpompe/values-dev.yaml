@@ -1,0 +1,12 @@
+# dev : déployé automatiquement à chaque commit sur main.
+backendImage:
+  tag: local
+frontendImage:
+  tag: local
+
+api:
+  replicas: 1
+  logLevel: DEBUG
+
+frontend:
+  replicas: 1

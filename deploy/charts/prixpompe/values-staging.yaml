@@ -1,0 +1,16 @@
+# staging : copie de la prod en plus petit, pour valider avant promotion.
+backendImage:
+  tag: local
+frontendImage:
+  tag: local
+
+api:
+  replicas: 2
+  logLevel: INFO
+
+frontend:
+  replicas: 1
+
+postgresql:
+  persistence:
+    size: 5Gi

@@ -1,0 +1,28 @@
+# prod : haute dispo (3 répliques api), plus de ressources, logs sobres.
+backendImage:
+  tag: local
+frontendImage:
+  tag: local
+
+api:
+  replicas: 3
+  logLevel: WARNING
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      memory: 384Mi
+
+frontend:
+  replicas: 2
+
+postgresql:
+  persistence:
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
