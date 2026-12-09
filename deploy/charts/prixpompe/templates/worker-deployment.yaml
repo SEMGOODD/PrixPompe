@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "prixpompe.fullname" . }}-worker
+  labels:
+    {{- include "prixpompe.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: 1              # toujours 1 : deux workers feraient deux fois le même relevé
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "prixpompe.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        {{- include "prixpompe.labels" . | nindent 8 }}
+        app.kubernetes.io/component: worker
+    spec:
+      terminationGracePeriodSeconds: 120   # laisse finir le relevé en cours après SIGTERM
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: worker
+          image: "{{ .Values.backendImage.repository }}:{{ .Values.backendImage.tag }}"
+          imagePullPolicy: {{ .Values.backendImage.pullPolicy }}
+          command: ["prixpompe-worker"]
+          env:
+            {{- include "prixpompe.databaseEnv" . | nindent 12 }}
+            - name: FETCH_INTERVAL_SECONDS
+              value: {{ .Values.worker.fetchIntervalSeconds | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.worker.logLevel | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}

@@ -64,3 +64,15 @@ Le mot de passe vient du Secret ; Kubernetes l'insère dans DATABASE_URL via $(D
 - name: DATABASE_URL
   value: "postgresql://{{ .Values.postgresql.auth.username }}:$(DB_PASSWORD)@{{ include "prixpompe.databaseAddress" . }}/{{ .Values.postgresql.auth.database }}"
 {{- end -}}
+
+
+{{/*
+Hôte SMTP pour alerts : le Mailpit du chart s'il est activé, sinon alerts.smtp.host.
+*/}}
+{{- define "prixpompe.smtpHost" -}}
+{{- if .Values.mailpit.enabled -}}
+{{- printf "%s-mailpit" (include "prixpompe.fullname" .) -}}
+{{- else -}}
+{{- required "alerts.smtp.host est obligatoire si mailpit.enabled=false" .Values.alerts.smtp.host -}}
+{{- end -}}
+{{- end -}}

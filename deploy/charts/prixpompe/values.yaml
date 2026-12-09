@@ -26,6 +26,8 @@ api:
       memory: 256Mi
 
 worker:
+  logLevel: INFO
+  fetchIntervalSeconds: 600
   resources:
     requests:
       cpu: 50m
@@ -34,12 +36,24 @@ worker:
       memory: 384Mi
 
 alerts:
+  logLevel: INFO
+  checkIntervalSeconds: 600
+  telegramTokenKey: telegram-bot-token
+  smtp:
+    host: ""        # vide = Mailpit du chart (si mailpit.enabled)
+    port: 1025
+    from: "PrixPompe <alertes@prixpompe.local>"
   resources:
     requests:
       cpu: 20m
       memory: 96Mi
     limits:
       memory: 192Mi
+
+mailpit:
+  enabled: true
+  image: axllent/mailpit:v1.29
+
 
 frontend:
   replicas: 1

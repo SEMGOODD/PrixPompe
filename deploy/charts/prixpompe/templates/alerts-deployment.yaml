@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "prixpompe.fullname" . }}-alerts
+  labels:
+    {{- include "prixpompe.labels" . | nindent 4 }}
+    app.kubernetes.io/component: alerts
+spec:
+  replicas: 1              # toujours 1 : deux instances enverraient chaque alerte en double
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "prixpompe.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: alerts
+  template:
+    metadata:
+      labels:
+        {{- include "prixpompe.labels" . | nindent 8 }}
+        app.kubernetes.io/component: alerts
+    spec:
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: alerts
+          image: "{{ .Values.backendImage.repository }}:{{ .Values.backendImage.tag }}"
+          imagePullPolicy: {{ .Values.backendImage.pullPolicy }}
+          command: ["prixpompe-alerts"]
+          env:
+            {{- include "prixpompe.databaseEnv" . | nindent 12 }}
+            - name: TELEGRAM_BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.global.existingSecret }}
+                  key: {{ .Values.alerts.telegramTokenKey }}
+                  optional: true       # pas de token = canal Telegram désactivé
+            - name: SMTP_HOST
+              value: {{ include "prixpompe.smtpHost" . | quote }}
+            - name: SMTP_PORT
+              value: {{ .Values.alerts.smtp.port | quote }}
+            - name: SMTP_FROM
+              value: {{ .Values.alerts.smtp.from | quote }}
+            - name: ALERT_CHECK_INTERVAL_SECONDS
+              value: {{ .Values.alerts.checkIntervalSeconds | quote }}
+            - name: LOG_LEVEL
+              value: {{ .Values.alerts.logLevel | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.alerts.resources | nindent 12 }}
