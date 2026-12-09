@@ -15,3 +15,5 @@ RUN apt-get update \
 
 RUN echo "shared_preload_libraries = 'timescaledb'" \
       >> /usr/share/postgresql/postgresql.conf.sample
+      
+COPY init/ /docker-entrypoint-initdb.d/
