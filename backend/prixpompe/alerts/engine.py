@@ -118,7 +118,7 @@ def format_message(match: AlertMatch, cooldown_hours: int) -> tuple[str, str]:
     subject = f"⛽ {match.fuel} à {_euros(best.price)} près de chez vous"
     lines = [f"Votre seuil : {_euros(match.threshold)}", ""]
     for s in match.stations:
-        lines.append(f"• {_euros(s.price)} , {s.address}, {s.city} ({_km(s.distance_m)})")
+        lines.append(f"• {_euros(s.price)}, {s.address}, {s.city} ({_km(s.distance_m)})")
     lines += [
         "",
         f"Alerte n°{match.alert_id}. Prochain message dans {cooldown_hours} h au plus tôt.",
