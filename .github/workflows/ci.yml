@@ -98,13 +98,53 @@ jobs:
       - name: Typage et build
         run: npm run build
   
+  scan-repo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Trivy - secrets (bloquant)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret
+          exit-code: "1"
+
+      # Non bloquant : Dockerfiles et chart Helm, résultats dans l'onglet Security.
+      - name: Trivy - config IaC
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: misconfig
+          severity: CRITICAL,HIGH
+          format: sarif
+          output: trivy-config.sarif
+          limit-severities-for-sarif: true
+
+      - name: Envoyer dans l'onglet Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-config.sarif
+          category: config
+
   images:
-    needs: [backend, frontend]
+    needs: [backend, frontend, scan-repo]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
+      security-events: write
     strategy:
       fail-fast: false
       matrix:
@@ -134,13 +174,58 @@ jobs:
           images: ${{ env.IMAGE }}
           tags: type=sha,format=long,prefix=
 
-      - name: Build (et push sur main)
-        id: build                           # servira aux étapes 4 et 5 (SBOM, signature)
+      # 1) Build SANS push : l'image est chargée dans le Docker du runner pour être scannée.
+      - name: Build (chargée dans Docker pour le scan)
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.image }}
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+      # 2) Le blocage : une faille CRITICAL qui a un correctif fait échouer le job.
+      - name: Trivy - bloquer si CRITICAL corrigeable
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore
+
+      # 3) Le rapport (CRITICAL + HIGH), même si le blocage a échoué : c'est là qu'on en a besoin.
+      - name: Trivy - rapport SARIF
+        if: always()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-${{ matrix.image }}.sarif
+          limit-severities-for-sarif: true
+          trivyignores: .trivyignore
+
+      - name: Envoyer dans l'onglet Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-${{ matrix.image }}.sarif
+          category: image-${{ matrix.image }}
+
+      # 4) Push seulement sur main ET si le scan est passé.
+      # Le cache rend ce 2e build quasi instantané : rien n'est reconstruit.
+      - name: Push sur GHCR
+        id: build                     # servira aux étapes 4 et 5 (SBOM, signature)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.image }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}

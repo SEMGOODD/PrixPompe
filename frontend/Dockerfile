@@ -10,7 +10,7 @@ RUN npm run build
 
 # =====================================================================
 
-FROM nginxinc/nginx-unprivileged:1.30-alpine
+FROM ghcr.io/nginx/nginx-unprivileged:1.30-alpine
 
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
@@ -18,3 +18,5 @@ COPY --from=build /app/dist /usr/share/nginx/html
 ENV API_URL=http://api:8000
 
 EXPOSE 8080
+
+USER 101
