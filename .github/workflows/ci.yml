@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend/
+
+    # Base jetable, détruite avec le runner : des identifiants en clair suffisent.
+    # Le nom de la base DOIT finir par _test (garde-fou de tests/conftest.py).
+    env:
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci
+      POSTGRES_DB: prixpompe_test
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/prixpompe_test
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer uv et Python
+        uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+
+      - name: Installer les dépendances
+        run: uv sync --frozen --extra dev
+
+      - name: Lint
+        run: |
+          uv run --frozen ruff check --output-format=github .
+          uv run --frozen ruff format --check .
+
+      - name: Construire l'image de la base de données
+        working-directory: .
+        run: docker build -t test-db ./db
+
+      - name: Démarrer la base de données de test
+        run: |
+          docker run -d \
+            --name postgres-test \
+            -e POSTGRES_USER="$POSTGRES_USER" \
+            -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+            -e POSTGRES_DB="$POSTGRES_DB" \
+            -p 5432:5432 \
+            test-db
+
+      # -h 127.0.0.1 : on teste en TCP. Pendant les scripts db/init, Postgres tourne en
+      # serveur temporaire joignable seulement par socket Unix : sans -h, faux « prêt ».
+      - name: Attendre que PostgreSQL soit prêt
+        run: |
+          timeout 90 sh -c 'until docker exec postgres-test \
+            pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"; do sleep 2; done'
+
+      - name: Lancer les tests
+        run: uv run --frozen pytest -v
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend/
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: "frontend/package-lock.json"
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      # "build" = "tsc && vite build" : le typage TypeScript est vérifié ici.
+      - name: Typage et build
+        run: npm run build
