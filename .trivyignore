@@ -1,3 +1,1 @@
-# gosu (image postgres officielle) : utilisé seulement au démarrage pour passer de root
-# à postgres, aucun code réseau atteignable. Correctif attendu en amont : à revoir.
-CVE-2025-68121 exp:2027-01-31
+# Exceptions acceptées (CVE + justification + exp:AAAA-MM-JJ). Aucune pour l'instant.
