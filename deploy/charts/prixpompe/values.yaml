@@ -2,12 +2,12 @@ global:
   existingSecret: prixpompe-secrets
 
 backendImage:
-  repository: prixpompe-backend
+  repository: ghcr.io/semgoodd/prixpompe-backend
   tag: local
   pullPolicy: IfNotPresent
 
 frontendImage:
-  repository: prixpompe-frontend
+  repository: ghcr.io/semgoodd/prixpompe-frontend
   tag: local
   pullPolicy: IfNotPresent
 
@@ -75,7 +75,7 @@ postgresql:
     database: prixpompe
     passwordKey: postgres-password
   image:
-    repository: prixpompe-db
+    repository: ghcr.io/semgoodd/prixpompe-db
     tag: local
     pullPolicy: IfNotPresent
   persistence:

@@ -1,0 +1,84 @@
+name: Promotion
+
+# Lancé à la main (onglet Actions > Promotion > Run workflow).
+# dev -> staging, ou staging -> prod. Le workflow ouvre une PR : c'est le merge
+# (relu par un humain) qui déploie, jamais le workflow lui-même.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Environnement à mettre à jour"
+        type: choice
+        options: [staging, prod]
+        required: true
+
+permissions:
+  contents: write        # pousser la branche promote/...
+  pull-requests: write   # ouvrir la PR
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TARGET: ${{ inputs.target }}
+      SOURCE: ${{ inputs.target == 'prod' && 'staging' || 'dev' }}
+      DIR: deploy/charts/prixpompe
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Seules les images signées par CE workflow, sur main, sont acceptées.
+      IDENTITY: https://github.com/SEMGOODD/PrixPompe/.github/workflows/ci.yml@refs/heads/main
+      ISSUER: https://token.actions.githubusercontent.com
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # On ne promeut que ce qui a été construit et signé par notre CI.
+      - name: Vérifier les signatures des images à promouvoir
+        run: |
+          SRC="$DIR/values-$SOURCE.yaml"
+          verify() {
+            cosign verify "ghcr.io/semgoodd/prixpompe-$1:$2" \
+              --certificate-identity "$IDENTITY" \
+              --certificate-oidc-issuer "$ISSUER" > /dev/null
+            echo "OK : prixpompe-$1:$2 signée par la CI"
+          }
+          verify backend  "$(yq '.backendImage.tag' "$SRC")"
+          verify frontend "$(yq '.frontendImage.tag' "$SRC")"
+          verify db       "$(yq '.postgresql.image.tag' "$SRC")"
+
+      # On copie uniquement les tags : replicas, ressources, logs restent propres à la cible.
+      - name: Copier les tags de la source vers la cible
+        env:
+          SRC: ${{ env.DIR }}/values-${{ env.SOURCE }}.yaml
+        run: |
+          yq -i '
+            .backendImage.tag = load(strenv(SRC)).backendImage.tag |
+            .frontendImage.tag = load(strenv(SRC)).frontendImage.tag |
+            .postgresql.image.tag = load(strenv(SRC)).postgresql.image.tag
+          ' "$DIR/values-$TARGET.yaml"
+          git diff
+
+      - name: Ouvrir la PR de promotion
+        run: |
+          if git diff --quiet; then
+            echo "$TARGET a déjà les mêmes images que $SOURCE : rien à promouvoir."
+            exit 0
+          fi
+          SHORT=$(yq '.backendImage.tag' "$DIR/values-$TARGET.yaml" | cut -c1-7)
+          BRANCH="promote/$TARGET-$SHORT"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -am "deploy($TARGET): promotion de $SOURCE ($SHORT)"
+          git push -u origin "$BRANCH"
+
+          gh pr create --base main --head "$BRANCH" \
+            --title "deploy($TARGET): promotion de $SOURCE ($SHORT)" \
+            --body "Images de **$SOURCE** copiées vers **$TARGET**. Signatures cosign vérifiées par le workflow.
+
+          Après le merge : staging se synchronise tout seul, prod attend un SYNC manuel dans Argo CD."

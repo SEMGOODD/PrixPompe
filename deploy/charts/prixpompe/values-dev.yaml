@@ -1,8 +1,8 @@
 # dev : déployé automatiquement à chaque commit sur main.
 backendImage:
-  tag: local
+  tag: f88d0509dd313edc3c577665a3e0c33c8841dbc7
 frontendImage:
-  tag: local
+  tag: f88d0509dd313edc3c577665a3e0c33c8841dbc7
 
 api:
   replicas: 1
@@ -10,3 +10,7 @@ api:
 
 frontend:
   replicas: 1
+  
+postgresql:
+  image:
+    tag: f88d0509dd313edc3c577665a3e0c33c8841dbc7

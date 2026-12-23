@@ -1,8 +1,8 @@
 # prod : haute dispo (3 répliques api), plus de ressources, logs sobres.
 backendImage:
-  tag: local
+  tag: f88d0509dd313edc3c577665a3e0c33c8841dbc7
 frontendImage:
-  tag: local
+  tag: f88d0509dd313edc3c577665a3e0c33c8841dbc7
 
 api:
   replicas: 3
@@ -18,6 +18,8 @@ frontend:
   replicas: 2
 
 postgresql:
+  image:
+    tag: f88d0509dd313edc3c577665a3e0c33c8841dbc7
   persistence:
     size: 10Gi
   resources:

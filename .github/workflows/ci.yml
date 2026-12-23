@@ -2,6 +2,9 @@ name: CI
 
 on:
   push:
+    paths-ignore:
+      - deploy/charts/prixpompe/values-staging.yaml
+      - deploy/charts/prixpompe/values-prod.yaml
     branches:
       - main
   pull_request:
@@ -254,3 +257,85 @@ jobs:
         run: |
           cosign sign --yes "$REF"
           cosign attest --yes --type spdxjson --predicate sbom-${{ matrix.image }}.spdx.json "$REF"
+
+
+  # Étape 6 : le chart est vérifié pour les 3 environnements, puis publié en artefact OCI.
+  chart:
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      CHART: deploy/charts/prixpompe
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Installer Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+
+      - name: Lint et rendu des 3 environnements
+        run: |
+          for env in dev staging prod; do
+            helm lint "$CHART" -f "$CHART/values-$env.yaml"
+            helm template prixpompe "$CHART" -f "$CHART/values-$env.yaml" > /dev/null
+          done
+
+      - name: Packager et pousser le chart sur GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="0.1.0-sha-${GITHUB_SHA::7}"
+          helm package "$CHART" --version "$VERSION" --app-version "$GITHUB_SHA"
+          echo "$REGISTRY_PASSWORD" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          helm push "prixpompe-$VERSION.tgz" oci://ghcr.io/semgoodd/charts
+
+  # Étape 7 : GitOps. La CI ne touche jamais au cluster : elle écrit le tag dans Git,
+  # Argo CD voit le commit et déploie.
+  deploy-dev:
+    needs: [images, chart]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VALUES: deploy/charts/prixpompe/values-dev.yaml
+      TAG: ${{ github.sha }}
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # tout l'historique, pour le git diff sur db/
+
+      # strenv : le tag reste une chaîne même si le SHA ressemble à un nombre (ex. 1234e56...).
+      - name: Écrire le nouveau tag dans values-dev.yaml
+        run: |
+          yq -i '.backendImage.tag = strenv(TAG) | .frontendImage.tag = strenv(TAG)' "$VALUES"
+
+          # Changer l'image de la base redémarre le StatefulSet : seulement si db/ a changé
+          # depuis l'image déployée. Tag inconnu de Git => git diff échoue => on met à jour.
+          CURRENT_DB=$(yq '.postgresql.image.tag' "$VALUES")
+          if ! git diff --quiet "$CURRENT_DB" "$TAG" -- db/; then
+            yq -i '.postgresql.image.tag = strenv(TAG)' "$VALUES"
+          fi
+          git diff
+
+      - name: Commit et push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy(dev): images ${TAG::7}"
+          # Un autre commit a pu arriver sur main pendant le run : on rebase et on réessaie.
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
