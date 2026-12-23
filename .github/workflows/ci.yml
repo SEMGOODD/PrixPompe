@@ -258,7 +258,6 @@ jobs:
           cosign sign --yes "$REF"
           cosign attest --yes --type spdxjson --predicate sbom-${{ matrix.image }}.spdx.json "$REF"
 
-
   # Étape 6 : le chart est vérifié pour les 3 environnements, puis publié en artefact OCI.
   chart:
     needs: [backend, frontend]
@@ -294,7 +293,14 @@ jobs:
           VERSION="0.1.0-sha-${GITHUB_SHA::7}"
           helm package "$CHART" --version "$VERSION" --app-version "$GITHUB_SHA"
           echo "$REGISTRY_PASSWORD" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          helm push "prixpompe-$VERSION.tgz" oci://ghcr.io/semgoodd/charts
+          # GHCR répond parfois « not found » au tag juste après le push du manifest
+          # (délai de cohérence) : on réessaie, le contenu est identique.
+          for attempt in 1 2 3; do
+            helm push "prixpompe-$VERSION.tgz" oci://ghcr.io/semgoodd/charts && exit 0
+            echo "Essai $attempt échoué, nouvel essai dans 10 s..."
+            sleep 10
+          done
+          exit 1
 
   # Étape 7 : GitOps. La CI ne touche jamais au cluster : elle écrit le tag dans Git,
   # Argo CD voit le commit et déploie.

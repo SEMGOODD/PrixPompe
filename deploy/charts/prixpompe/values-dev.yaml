@@ -10,7 +10,7 @@ api:
 
 frontend:
   replicas: 1
-  
+
 postgresql:
   image:
     tag: f88d0509dd313edc3c577665a3e0c33c8841dbc7
