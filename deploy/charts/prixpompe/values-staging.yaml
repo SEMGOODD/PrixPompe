@@ -1,16 +1,13 @@
 # staging : copie de la prod en plus petit, pour valider avant promotion.
 backendImage:
-  tag: f88d0509dd313edc3c577665a3e0c33c8841dbc7
+  tag: 4ac62c568493d92f742edd47a88be1666ad362f7
 frontendImage:
-  tag: f88d0509dd313edc3c577665a3e0c33c8841dbc7
-
+  tag: 4ac62c568493d92f742edd47a88be1666ad362f7
 api:
   replicas: 2
   logLevel: INFO
-
 frontend:
   replicas: 1
-
 postgresql:
   image:
     tag: f88d0509dd313edc3c577665a3e0c33c8841dbc7
